@@ -90,19 +90,19 @@ class LibserialportAdapter implements ScannerConnector {
 
       //set scanner settings (Default for now)
       _log(
-        'Applying serial config to $portName: baud=9600, bits=8, parity=none, stopBits=1, flowControl=none',
+        'Applying serial config to $portName: baud=115200, bits=8, parity=none, stopBits=1, flowControl=none',
       );
 
-        // Keep macOS serial settings unchanged for this test.
-        // Continue configuring the port normally on Windows.
-        if (!Platform.isMacOS) {
-          port.config = (SerialPortConfig()
-            ..baudRate = 9600
-            ..bits = 8
-            ..parity = SerialPortParity.none
-            ..stopBits = 1
-            ..setFlowControl(SerialPortFlowControl.none));
-        }
+      // Keep macOS serial settings unchanged for this test.
+      // Continue configuring the port normally on Windows.
+      if (!Platform.isMacOS) {
+        port.config = (SerialPortConfig()
+          ..baudRate = 115200
+          ..bits = 8
+          ..parity = SerialPortParity.none
+          ..stopBits = 1
+          ..setFlowControl(SerialPortFlowControl.none));
+      }
 
       _log('Serial config applied to $portName');
 
@@ -263,12 +263,13 @@ class LibserialportAdapter implements ScannerConnector {
             final trimmed = line.trim();
 
             // RID should respond with something like "01".
-            final isReaderId = RegExp(r'^[0-9A-Fa-f]{2}$').hasMatch(trimmed);
-
+            final isReaderId = RegExp(
+              r'^(?:Reader ID:\s*)?[0-9A-Fa-f]{2}$',
+              caseSensitive: false,
+            ).hasMatch(trimmed);
             _log(
               '_validateConnection() checking line="$trimmed", isReaderId=$isReaderId',
             );
-
             if (isReaderId && !completer.isCompleted) {
               _log('_validateConnection() completed with reader id="$trimmed"');
               completer.complete(trimmed);
@@ -309,7 +310,10 @@ class LibserialportAdapter implements ScannerConnector {
         },
       );
 
-      final valid = RegExp(r'^[0-9A-Fa-f]{2}$').hasMatch(response.trim());
+      final valid = RegExp(
+        r'^(?:Reader ID:\s*)?[0-9A-Fa-f]{2}$',
+        caseSensitive: false,
+      ).hasMatch(response.trim());
       _log('_validateConnection() final response="$response", valid=$valid');
 
       return valid;
