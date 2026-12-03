@@ -35,8 +35,9 @@ class LibserialportDeviceDiscovery implements ScannerDeviceDiscovery {
           ? (bluetoothDeviceNameFromAddress(btAddr) ?? "")
           : "";
 
+      // Display the COM port number alongside the device name.
       final candidate = DiscoveredPort(
-        deviceName,
+        deviceName.isEmpty ? port.comName : '$deviceName (${port.comName})',
         port.comName,
         port.friendlyName,
         looksBluetooth,
