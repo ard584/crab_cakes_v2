@@ -20,15 +20,14 @@ class _QaqcScreenState extends ConsumerState<QaqcScreen> {
 
   // measurements for X-Y graph
   String selectedXAxis = 'LENGTH_MM';
-  String selectedYAxis = 'WEIGHT_G';
-
+  String selectedYAxis = 'FORK_LENGTH_MM';
   String selectedDate = 'All Dates';
-  String selectedLocation = 'All Locations';
-  String selectedGear = 'All Gear Types';
+  String selectedSex = 'All Sexes';
+  String minRiverMile = '';
+  String maxRiverMile = '';
   String selectedGroup = 'SPECIES';
   String selectedPivotRow = 'SPECIES';
-  String selectedPivotColumn = 'LOCATION';
-
+  String selectedPivotColumn = 'SEX';
   // builds filter dropdown
   Widget buildFilter(
     String label,
@@ -64,6 +63,9 @@ class _QaqcScreenState extends ConsumerState<QaqcScreen> {
   }
 
   String fieldLabel(String name) {
+    if (name == 'LENGTH_MM') return 'Total Length (mm)';
+    if (name == 'FORK_LENGTH_MM') return 'Fork Length (mm)';
+    if (name == 'RIVER_MILE') return 'River Mile';
     if (name.isEmpty) return '';
 
     String label = name.toLowerCase().replaceAll('_', ' ');
@@ -229,20 +231,15 @@ class _QaqcScreenState extends ConsumerState<QaqcScreen> {
     }
 
     final dates = getOptions('SURVEY_DATE');
-    final locations = getOptions('LOCATION');
-    final gearTypes = getOptions('GEAR_TYPE');
-
+    final sexes = getOptions('SEX');
     final dateFilter = dates.contains(selectedDate)
         ? selectedDate
         : 'All Dates';
 
-    final locationFilter = locations.contains(selectedLocation)
-        ? selectedLocation
-        : 'All Locations';
+    final sexFilter = sexes.contains(selectedSex) ? selectedSex : 'All Sexes';
 
-    final gearFilter = gearTypes.contains(selectedGear)
-        ? selectedGear
-        : 'All Gear Types';
+    final minMile = double.tryParse(minRiverMile);
+    final maxMile = double.tryParse(maxRiverMile);
 
     // filters records by survey information
     final surveyFish = fishRecords.where((fish) {
@@ -251,13 +248,20 @@ class _QaqcScreenState extends ConsumerState<QaqcScreen> {
         return false;
       }
 
-      if (locationFilter != 'All Locations' &&
-          fish.values['LOCATION']?.toString() != locationFilter) {
+      // filters fish by sex
+      if (sexFilter != 'All Sexes' &&
+          fish.values['SEX']?.toString() != sexFilter) {
         return false;
       }
 
-      if (gearFilter != 'All Gear Types' &&
-          fish.values['GEAR_TYPE']?.toString() != gearFilter) {
+      // filters fish by river mile range
+      final riverMile = fish.values['RIVER_MILE'];
+
+      if (minMile != null && (riverMile is! num || riverMile < minMile)) {
+        return false;
+      }
+
+      if (maxMile != null && (riverMile is! num || riverMile > maxMile)) {
         return false;
       }
 
@@ -321,11 +325,9 @@ class _QaqcScreenState extends ConsumerState<QaqcScreen> {
           }).toList();
 
     // gets fields for grouping
-    final groupFields = ['SPECIES', 'SURVEY_DATE', 'LOCATION', 'GEAR_TYPE']
-        .where((field) {
-          return columns.any((column) => column.name == field);
-        })
-        .toList();
+    final groupFields = ['SPECIES', 'SURVEY_DATE', 'SEX'].where((field) {
+      return columns.any((column) => column.name == field);
+    }).toList();
 
     final groupField = groupFields.contains(selectedGroup)
         ? selectedGroup
@@ -515,15 +517,14 @@ class _QaqcScreenState extends ConsumerState<QaqcScreen> {
         ? 100.0
         : 25.0;
 
-    // Round X-axis limits based on the selected measurements
-    final chartMinX = math.max(
-      0.0,
-      ((minLength - xStep / 2) / xStep).floor() * xStep,
-    );
+    // allows negative river mile measurements
+    final chartMinX = ((minLength - xStep / 2) / xStep).floor() * xStep;
 
     final chartMaxX = ((maxLength + xStep / 2) / xStep).ceil() * xStep;
-    final chartMinY = math.max(0.0, ((minWeight - 15) / yStep).floor() * yStep);
-    final chartMaxY = ((maxWeight + 15) / yStep).ceil() * yStep;
+
+    final chartMinY = ((minWeight - yStep / 2) / yStep).floor() * yStep;
+
+    final chartMaxY = ((maxWeight + yStep / 2) / yStep).ceil() * yStep;
 
     return Scaffold(
       appBar: AppBar(
@@ -635,16 +636,16 @@ class _QaqcScreenState extends ConsumerState<QaqcScreen> {
                   const SizedBox(width: 12),
                 ],
 
-                if (locations.isNotEmpty) ...[
+                if (sexes.isNotEmpty) ...[
                   Expanded(
                     child: buildFilter(
-                      'Location',
-                      locationFilter,
-                      ['All Locations', ...locations],
+                      'Sex',
+                      sexFilter,
+                      ['All Sexes', ...sexes],
                       (value) {
                         if (value != null) {
                           setState(() {
-                            selectedLocation = value;
+                            selectedSex = value;
                           });
                         }
                       },
@@ -653,31 +654,50 @@ class _QaqcScreenState extends ConsumerState<QaqcScreen> {
                   const SizedBox(width: 12),
                 ],
 
-                if (gearTypes.isNotEmpty) ...[
-                  Expanded(
-                    child: buildFilter(
-                      'Gear',
-                      gearFilter,
-                      ['All Gear Types', ...gearTypes],
-                      (value) {
-                        if (value != null) {
-                          setState(() {
-                            selectedGear = value;
-                          });
-                        }
-                      },
+                Expanded(
+                  child: TextFormField(
+                    key: ValueKey('min-$minRiverMile'),
+                    initialValue: minRiverMile,
+                    decoration: const InputDecoration(
+                      labelText: 'Min River Mile',
+                      border: OutlineInputBorder(),
+                      isDense: true,
                     ),
+                    onFieldSubmitted: (value) {
+                      setState(() {
+                        minRiverMile = value;
+                      });
+                    },
                   ),
-                  const SizedBox(width: 12),
-                ],
+                ),
+                const SizedBox(width: 12),
+
+                Expanded(
+                  child: TextFormField(
+                    key: ValueKey('max-$maxRiverMile'),
+                    initialValue: maxRiverMile,
+                    decoration: const InputDecoration(
+                      labelText: 'Max River Mile',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    onFieldSubmitted: (value) {
+                      setState(() {
+                        maxRiverMile = value;
+                      });
+                    },
+                  ),
+                ),
+                const SizedBox(width: 12),
 
                 TextButton(
                   onPressed: () {
                     setState(() {
                       selectedSpecies = 'All Species';
                       selectedDate = 'All Dates';
-                      selectedLocation = 'All Locations';
-                      selectedGear = 'All Gear Types';
+                      selectedSex = 'All Sexes';
+                      minRiverMile = '';
+                      maxRiverMile = '';
                     });
                   },
                   child: const Text('Clear Filters'),
